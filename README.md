@@ -4,6 +4,6 @@ C++和Python学习代码
 
 ## 嵌入式八股学习笔记
 
-- [完整题库（按 PDF 原顺序，213 题）](docs/embedded-interview/题库总整理-按PDF顺序.md)
-- [第一阶段对话重点讲解](docs/embedded-interview/学习记录-第一阶段.md)
-- [学习记录目录与进度说明](docs/embedded-interview/README.md)
+- [语言篇基础（第01—20题，排除第08—10题手撕函数）](docs/embedded-interview/语言篇-基础.md)
+- [其他已讨论内容（虚函数与第21题内存分配）](docs/embedded-interview/其他已讨论内容.md)
+- [学习记录目录](docs/embedded-interview/README.md)
