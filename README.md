@@ -4,6 +4,6 @@ C++和Python学习代码
 
 ## 嵌入式八股学习笔记
 
-- [语言篇基础（第 01—20 题，已补入第 08 题）](docs/embedded-interview/语言篇-基础.md)
+- [语言篇基础（第 01—20 题，已补入第 08、09 题）](docs/embedded-interview/语言篇-基础.md)
 - [其他已讨论内容（虚函数与第21题内存分配）](docs/embedded-interview/其他已讨论内容.md)
 - [学习记录目录](docs/embedded-interview/README.md)
