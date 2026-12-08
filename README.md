@@ -6,6 +6,6 @@ C++和Python学习代码
 
 - [语言篇基础（第 01—20 题，第 10 题已整理 atoi）](docs/embedded-interview/语言篇-基础.md)
 - [语言篇 — 内存分配（第21—33题）](docs/embedded-interview/语言篇-内存分配.md)
-- [语言篇 — 指针（第34—45题）](docs/embedded-interview/语言篇-指针.md)
+- [语言篇 — 指针（第34—45题、第47题）](docs/embedded-interview/语言篇-指针.md)
 - [其他已讨论内容（虚函数与纯虚函数）](docs/embedded-interview/其他已讨论内容.md)
 - [学习记录目录](docs/embedded-interview/README.md)
