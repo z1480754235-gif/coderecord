@@ -1,0 +1,21 @@
+# Compiled C/C++ binaries and object files
+*.exe
+*.out
+*.o
+*.obj
+*.pdb
+*.ilk
+*.dSYM/
+July/bin/
+July/output/
+build/
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# OS and editor artifacts
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
