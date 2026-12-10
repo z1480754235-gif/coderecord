@@ -21,7 +21,7 @@ coderecord/
 | 01. 基础 | 第 01—20 题 | 全部学习并整理完成（第 10 题已收录 `atoi`，`atof` 代码按需补录） | [语言篇-基础.md](docs/embedded-interview/语言篇-基础.md) |
 | 02. 内存分配 | 第 21—33 题 | 全部整理完成（含追问） | [语言篇-内存分配.md](docs/embedded-interview/语言篇-内存分配.md) |
 | 03. 指针 | 第 34—50 题 | 全部整理完成（含追问与手撕 `SharedPtr`） | [语言篇-指针.md](docs/embedded-interview/语言篇-指针.md) |
-| 04. C++ | 第 51 题起 | 待开启（将单独建章） | — |
+| 04. C++ | 第 51 题起 | 已整理第 51—56 题（含追问） | [语言篇-C++.md](docs/embedded-interview/语言篇-C++.md) |
 | 其他 | 暂存内容 | 虚函数与纯虚函数 | [其他已讨论内容.md](docs/embedded-interview/其他已讨论内容.md) |
 
 ## C++ 练习代码（`July/`）
