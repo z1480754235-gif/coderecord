@@ -1,6 +1,6 @@
 # 嵌入式八股学习记录：语言篇 — 04.C++
 
-> 依据《【嵌入式八股-赛博二哈】精华版 v1.3》，按 PDF 原题号独立整理 C++ 篇。本篇已学习第51—65题及相关追问，第66题及之后待学习。以下示例用于面试复习，补充说明与 PDF 原文纠错单独标注。
+> 依据《【嵌入式八股-赛博二哈】精华版 v1.3》，按 PDF 原题号独立整理 C++ 篇。本篇第51—71题及相关追问已全部学习完成。第72题进入硬件相关篇。以下示例用于面试复习，补充说明与 PDF 原文纠错单独标注。
 
 ## 第51题：面向对象的基本特征有哪些？
 
@@ -2553,4 +2553,1260 @@ ref.fun(); // B::fun
 
 ---
 
-> 学习进度：第51—65题已完成。下一题为第66题，尚未学习。
+## 第66题：哪些函数不能是虚函数？
+
+对应 PDF 第67页。原文列举构造函数、内联函数、静态函数、友元函数、普通函数。需要纠正其中“内联函数不能是虚函数”的说法，并区分非成员友元函数与其他类的虚成员函数。
+
+| 函数类型 | 能否声明为虚函数 |
+|---|---|
+| 构造函数 | 不能 |
+| 内联非静态成员函数 | 可以（满足其他 virtual 声明要求时） |
+| 静态成员函数 | 不能 |
+| 非成员友元函数 | 不能 |
+| 普通非成员函数 | 不能 |
+| 析构函数 | 可以 |
+| 成员函数模板 | 不能 |
+
+### 66.1 构造函数
+
+~~~cpp
+class A
+{
+public:
+    virtual A() {} // 错误
+};
+~~~
+
+构造函数负责初始化指定类型的对象，而虚函数支持根据对象的动态类型进行分派。执行 A *p = new B(); 时，已经明确创建 B 对象，无需以虚函数机制选择构造函数。构造过程中的虚调用另有规则，参见第57题。
+
+析构函数可以是虚函数，例如 virtual ~A() {}。通过基类指针删除派生类对象时，通常需要基类具有可访问的虚析构函数，参见第56题。
+
+### 66.2 内联成员函数可以是虚函数（PDF 纠错）
+
+~~~cpp
+#include <iostream>
+using namespace std;
+
+class A
+{
+public:
+    inline virtual void fun()
+    {
+        cout << "A::fun" << endl;
+    }
+};
+
+class B : public A
+{
+public:
+    void fun() override
+    {
+        cout << "B::fun" << endl;
+    }
+};
+
+int main()
+{
+    B b;
+    A *p = &b;
+    p->fun();
+    return 0;
+}
+~~~
+
+预期输出 B::fun。
+
+inline 不要求编译器强制展开函数体。其语言层面的重要作用是允许符合 ODR 等规则的函数定义出现在多个翻译单元中；内联展开则属于编译器优化。virtual 负责虚调用的动态分派语义，两者并不冲突。普通情况下，类内定义的成员函数也可以隐式具有 inline 属性。
+
+如果编译器能够确定最终调用目标，可以通过去虚化（Devirtualization）进行直接调用，甚至继续内联展开；无法确定时通常采用虚表机制。
+
+### 66.3 静态成员函数
+
+~~~cpp
+class A
+{
+public:
+    static virtual void fun() {} // 错误
+};
+~~~
+
+静态成员函数不依赖具体对象，没有隐式 this 指针，可以通过 A::fun() 调用。虚函数动态分派需要对象的动态类型，因此 static 和 virtual 不能同时用于同一个成员函数。
+
+### 66.4 非成员友元函数
+
+~~~cpp
+#include <iostream>
+using namespace std;
+
+class A
+{
+private:
+    int data = 100;
+    friend void show(A &a);
+};
+
+void show(A &a)
+{
+    cout << a.data << endl;
+}
+~~~
+
+show 可以访问 A 的私有成员，但不是 A 的成员函数。友元关系仅授予访问权限，不会使非成员函数成为成员函数。因此 friend virtual void show(A &a); 是错误的。
+
+严格地说，其他类已有的虚成员函数可以被授予友元权限；并非所有被声明为友元的函数都必然不是虚函数。
+
+### 66.5 普通非成员函数
+
+~~~cpp
+virtual void fun() {} // 错误：非成员函数
+~~~
+
+普通非成员函数不参与类的虚函数重写。普通非静态成员函数则可以在满足要求时声明为 virtual。
+
+### 66.6 成员函数模板（补充）
+
+~~~cpp
+class A
+{
+public:
+    template<typename T>
+    virtual void fun(T value) {} // 错误
+};
+~~~
+
+C++ 不允许成员函数模板为虚函数。但是类模板中可以包含普通虚成员函数：
+
+~~~cpp
+template<typename T>
+class A
+{
+public:
+    virtual void fun(T value) {}
+};
+~~~
+
+后者的 fun 本身不是成员函数模板，而是类模板实例中的普通成员函数。
+
+### 66.7 面试标准回答
+
+构造函数、静态成员函数、非成员函数（包括非成员友元函数）以及成员函数模板不能声明为虚函数。析构函数和符合条件的内联成员函数可以是虚函数。inline 不强制内联展开，与 virtual 的动态分派语义不冲突。
+
+核心记忆：构造、静态、非成员、成员函数模板不能 virtual；内联和析构可以 virtual。
+
+---
+
+## 第67题：什么是纯虚函数，与虚函数的区别
+
+对应 PDF 第67—68页。
+
+纯虚函数（Pure Virtual Function）在虚函数声明中使用 = 0，主要用于规定接口。若一个类存在最终重写函数仍为纯虚函数的虚接口，该类为抽象类（Abstract Class），不能直接实例化。
+
+### 67.1 普通虚函数与纯虚函数
+
+~~~cpp
+virtual void fun1()
+{
+    cout << "普通虚函数" << endl;
+}
+
+virtual void fun2() = 0;
+~~~
+
+普通虚函数可提供默认实现；纯虚函数要求具体派生类满足相应接口。派生类可以直接继承普通虚函数，不必重写。
+
+### 67.2 PDF 示例
+
+基于原文 Base 和 Son 示例，补充 delete b，以正确释放动态分配的对象。
+
+~~~cpp
+#include <iostream>
+using namespace std;
+
+class Base
+{
+public:
+    virtual void fun1()
+    {
+        cout << "普通虚函数" << endl;
+    }
+
+    virtual void fun2() = 0;
+
+    virtual ~Base() {}
+};
+
+class Son : public Base
+{
+public:
+    void fun2() override
+    {
+        cout << "子类实现的纯虚函数" << endl;
+    }
+};
+
+int main()
+{
+    Base *b = new Son;
+    b->fun1();
+    b->fun2();
+    delete b;
+    return 0;
+}
+~~~
+
+预期输出：
+
+~~~text
+普通虚函数
+子类实现的纯虚函数
+~~~
+
+Son 继承 Base::fun1，并提供 Son::fun2，因而成为可以实例化的具体类。Base 不能直接实例化，但可以声明指针或引用。
+
+~~~cpp
+// Base b;             // 错误
+// Base *p = new Base; // 错误
+
+Son s;
+Base *p = &s;
+Base &ref = s;
+
+p->fun2();
+ref.fun2();
+~~~
+
+如果 Son 没有为 fun2 提供或继承非纯的最终重写实现，则 Son 仍为抽象类，可以继续被其他类继承，但不能直接创建 Son 对象。
+
+### 67.3 纯虚函数与虚函数表（PDF 纠错）
+
+~~~text
+Base 虚表（概念模型）         Son 虚表（概念模型）
++-------------------+        +-------------------+
+| Base::fun1        |        | Base::fun1        |
+| fun2 的纯虚入口   |        | Son::fun2         |
++-------------------+        +-------------------+
+~~~
+
+示意省略虚析构函数及 ABI 相关的其他表项。
+
+PDF 将纯虚函数对应虚表项描述为 0，这不是 C++ 的保证。= 0 是纯虚函数声明语法，不是向虚表指针赋值为零。GCC/Clang 常见的 Itanium C++ ABI 实现中，纯虚表项可能指向 __cxa_pure_virtual 等处理函数。具体表项取决于实现。
+
+### 67.4 纯虚接口的实际用途
+
+以 C++ 应用层设备管理为例：
+
+~~~cpp
+class Device
+{
+public:
+    virtual void open() = 0;
+    virtual void read() = 0;
+    virtual void close() = 0;
+    virtual ~Device() = default;
+};
+
+class AP3216C : public Device
+{
+public:
+    void open() override
+    {
+        // 打开设备文件
+    }
+
+    void read() override
+    {
+        // 读取光照数据
+    }
+
+    void close() override
+    {
+        // 关闭设备文件
+    }
+};
+~~~
+
+Device 定义统一的接口，AP3216C、ICM20608、DHT11 等具体设备类提供各自的实现。应用层可通过基类指针或引用统一操作具体设备。这是接口抽象示例，不是实际内核驱动，也没有执行真实设备访问。
+
+### 67.5 纯虚函数可以有函数体吗？（追问及 PDF 纠错）
+
+纯虚函数可以在类外提供定义：
+
+~~~cpp
+#include <iostream>
+using namespace std;
+
+class A
+{
+public:
+    virtual void fun() = 0;
+};
+
+void A::fun()
+{
+    cout << "A::fun" << endl;
+}
+
+class B : public A
+{
+public:
+    void fun() override
+    {
+        A::fun(); // 显式限定名调用纯虚函数的定义
+    }
+};
+~~~
+
+即使提供了 A::fun 的定义，A 仍为抽象类。具体派生类仍需具有非纯的最终重写实现。
+
+纯虚析构函数需要提供定义，因为析构派生类时还要析构基类子对象。
+
+~~~cpp
+class A
+{
+public:
+    virtual ~A() = 0;
+};
+
+A::~A() {}
+~~~
+
+因此，不能将纯虚函数概括为绝对没有函数体。
+
+### 67.6 对比及面试标准回答
+
+| 对比 | 普通虚函数 | 纯虚函数 |
+|---|---|---|
+| 声明 | virtual void fun(); | virtual void fun() = 0; |
+| 动态多态 | 支持 | 支持 |
+| 函数定义 | 可以提供 | 可以在类外提供 |
+| 派生类实现要求 | 不必重写 | 具体派生类必须具有非纯的最终重写版本 |
+| 是否直接导致类抽象 | 不会 | 最终重写仍为纯虚时会 |
+| 用途 | 提供可重写的行为 | 规定必须满足的接口 |
+
+虚函数支持运行时多态；普通虚函数可以提供默认实现，纯虚函数以 = 0 声明抽象接口。抽象类不能直接创建对象，但可以通过指针和引用使用其接口。
+
+### 67.7 追问：同一类的不同对象，哪些成员独立，哪些共享？
+
+同一个类的不同对象拥有独立的非静态数据成员，但不会为每个对象复制一份完整的成员函数代码。构造函数和析构函数代码也由同类型对象共享，只是每个对象分别执行自己的构造和析构过程。
+
+~~~cpp
+#include <iostream>
+using namespace std;
+
+class A
+{
+private:
+    int data;
+
+public:
+    A(int x) : data(x) {}
+    void show()
+    {
+        cout << this->data << endl;
+    }
+    ~A() {}
+};
+
+int main()
+{
+    A a(10);
+    A b(20);
+
+    a.show();
+    b.show();
+    return 0;
+}
+~~~
+
+预期输出 10 和 20（各占一行）。a.show() 和 b.show() 调用相同的成员函数实现，隐式 this 分别指向 a 和 b，因此读到不同的数据成员。
+
+| 内容 | 同类对象间的关系 |
+|---|---|
+| 非静态数据成员 | 各自独立 |
+| 静态数据成员 | 通常每个类对应一份（非 thread_local 的情形） |
+| 普通、静态、虚成员函数代码 | 共享函数实现 |
+| 构造、析构函数代码 | 共享函数实现 |
+| 虚函数表 vtable | 常见 ABI 下，同类型对象通常共享相应虚表 |
+| 虚函数表指针 vptr | 对象各自具有相应指针存储空间（存在虚表机制时） |
+
+有虚函数的示例：
+
+~~~cpp
+class A
+{
+private:
+    int data;
+    static int count;
+
+public:
+    A(int x) : data(x) {}
+    virtual void show() {}
+    virtual ~A() {}
+};
+
+int A::count = 0;
+
+A a(10);
+A b(20);
+~~~
+
+~~~text
+a 对象                        b 对象
++----------+                 +----------+
+| vptr     |---+       +-----| vptr     |
+| data=10  |   |       |     | data=20  |
++----------+   v       v     +----------+
+               A 的虚表
+                   |
+                   v
+             虚函数代码
+
+类的静态成员 count：独立于各对象，通常共享。
+~~~
+
+vptr 各自独立指的是指针存储位置独立，稳定的同类型对象对应指针的值通常相同。非静态指针成员自身独立，并不保证所指向的资源也独立，例如浅拷贝场景。
+
+构造函数和析构函数“共享”指同一个函数实现，不意味着编译器必须只生成一份机器指令；内联优化、ABI 变体等可能改变实际代码布局。
+
+### 67.8 追问：sizeof(A) 是否包括虚函数表指针？
+
+先看没有虚函数的 A：
+
+~~~cpp
+class A
+{
+private:
+    int data;
+
+public:
+    A() {}
+    ~A() {}
+    void fun1() {}
+    void fun2() {}
+    void fun3() {}
+};
+~~~
+
+在 int 为4字节的常见平台上，sizeof(A) 通常为4。普通成员函数、非虚析构函数和构造函数不需要虚表机制，函数代码不作为数据存储在各对象内部。
+
+将 fun1 改为 virtual void fun1() {} 后，常见 ABI 下对象增加 vptr。假设 int 为4字节，指针大小与对齐要求分别为4或8字节：
+
+| 布局组成 | 常见32位 ABI（如 i.MX6ULL 的常见 ARM Linux ABI） | 常见64位 ABI |
+|---|---:|---:|
+| vptr | 4 B | 8 B |
+| int data | 4 B | 4 B |
+| 填充 | 0 B | 4 B |
+| sizeof(A) | 8 B | 16 B |
+
+~~~text
+32位： [vptr 4B][data 4B]
+64位： [vptr 8B][data 4B][padding 4B]
+~~~
+
+对于上述简单单继承或无继承类结构，再加入多个虚函数通常只增加虚表中的相应表项，不会给每个对象增加同样数量的 vptr。多重继承、虚继承和不同 ABI 的布局可能更复杂。
+
+sizeof 的结果、vptr 位置与数量由具体实现和 ABI 决定，不是 C++ 语言固定规定。
+
+### 67.9 追问：虚函数表里有没有非虚函数的入口地址？
+
+~~~cpp
+class A
+{
+public:
+    A() {}
+    void fun1() {}
+    virtual void fun2() {}
+    virtual void fun3() {}
+    ~A() {}
+};
+~~~
+
+| 函数 | 是否具有对应虚函数分派表项 |
+|---|---|
+| A() | 否 |
+| fun1() | 否 |
+| fun2() | 是 |
+| fun3() | 是 |
+| ~A()（非虚） | 否 |
+
+普通非虚成员函数的调用目标由静态类型等编译期信息决定，不需要虚表分派。若析构函数声明为 virtual，则具有相应的虚表项（常见 ABI 中可能不止一个）。
+
+~~~cpp
+A a;
+A *p = &a;
+p->fun1();
+p->fun2();
+~~~
+
+~~~text
+非虚调用：p->fun1() → A::fun1
+
+虚调用：p->fun2() → vptr → 虚表中的对应入口 → A::fun2
+~~~
+
+上述是概念性对比，编译器也可能对虚调用进行去虚化。实际虚表还可能包含 RTTI、偏移量、调整入口等 ABI 相关信息，并非仅仅由虚函数地址组成。
+
+综合记忆：对象数据独立、静态数据共享、成员函数实现共享、虚表通常共享、vptr 通常随对象独立；普通非虚函数没有对应的虚分派表项。
+
+---
+
+## 第68题：常见容器性质总结？
+
+对应 PDF 第68—69页。STL（Standard Template Library）容器按原文分为序列容器、容器适配器、有序关联容器、无序关联容器。重点是底层结构、复杂度、顺序及键唯一性。
+
+### 68.1 序列容器
+
+- vector：动态数组，通常使用连续内存，支持 O(1) 随机访问，尾部插入均摊 O(1)；容量不足时可能重新分配并移动或复制元素。vector<bool> 是特殊的空间优化版本，不适用普通元素连续地址的保证。
+- list：双向链表。元素节点不要求连续；已知迭代器时插入、删除单个元素为 O(1)，定位节点可能需要 O(n)，不支持下标随机访问。
+- deque：双端队列，常见实现为一个缓冲区指针控制结构与多个连续缓冲区。整体不保证连续，支持 O(1) 随机访问以及首尾高效插入、删除。
+
+~~~text
+vector: [10][20][30][40] [预留容量...]
+
+list:   [10] <-> [20] <-> [30] <-> [40]
+
+deque:  控制结构 → [缓冲区1] [缓冲区2] [缓冲区3]
+~~~
+
+| 操作 | vector | list | deque |
+|---|---|---|---|
+| 随机访问 | O(1) | 不支持，遍历定位 O(n) | O(1) |
+| 头部插入 | O(n) | O(1) | O(1) |
+| 尾部插入 | 均摊 O(1) | O(1) | O(1) |
+| 中间单元素插入、删除 | O(n) | 已知位置 O(1) | O(n) |
+| 整体连续存储 | 是（普通 vector<T>） | 不要求 | 不保证 |
+
+### 68.2 容器适配器
+
+适配器封装已有容器的接口，提供特定操作规则。
+
+| 适配器 | 默认底层容器 | 取出规则 | 常用接口 |
+|---|---|---|---|
+| stack | deque | LIFO 后进先出 | push、pop、top |
+| queue | deque | FIFO 先进先出 | push、pop、front、back |
+| priority_queue | vector | 优先级最高的元素先出（默认最大元素） | push、pop、top |
+
+priority_queue 通过堆算法管理底层容器，top 为 O(1)，push/pop 的堆调整通常为 O(log n)，底层容器的扩容等成本另计。
+
+PDF 纠错：stack 可以使用 vector 作为底层容器，它支持 stack 需要的 back、push_back、pop_back。queue 则不能直接使用 vector，因为 vector 缺少 pop_front，而不只是原文所说的扩容开销。
+
+~~~cpp
+#include <stack>
+#include <queue>
+#include <vector>
+#include <list>
+
+std::stack<int, std::vector<int>> s; // 合法
+std::queue<int, std::list<int>> q;   // 合法
+~~~
+
+### 68.3 有序关联容器
+
+常见实现采用红黑树（Red-Black Tree）等自平衡搜索树，典型查找、普通插入复杂度为 O(log n)。C++ 标准规定行为和复杂度，不强制一定使用红黑树。
+
+| 容器 | 存储内容 | 顺序 | 键能否重复 |
+|---|---|---|---|
+| set | 元素本身 | 有序 | 否 |
+| multiset | 元素本身 | 有序 | 是 |
+| map | Key-Value | 按 Key 排序 | 否 |
+| multimap | Key-Value | 按 Key 排序 | 是 |
+
+默认比较方式通常为从小到大。map 的 key 不重复，但 value 可以重复。
+
+~~~cpp
+#include <set>
+#include <map>
+#include <string>
+#include <iostream>
+using namespace std;
+
+int main()
+{
+    set<int> s;
+    s.insert(30);
+    s.insert(10);
+    s.insert(20);
+    s.insert(10);
+
+    for (int x : s)
+        cout << x << " ";
+    cout << endl;
+
+    map<int, string> m;
+    m[1] = "LED";
+    m[2] = "AP3216C";
+    m[3] = "ICM20608";
+
+    cout << m[2] << endl;
+    return 0;
+}
+~~~
+
+预期输出：
+
+~~~text
+10 20 30
+AP3216C
+~~~
+
+### 68.4 无序关联容器
+
+哈希表（Hash Table）通过哈希函数确定桶，并处理冲突。平均查找复杂度 O(1)，最坏 O(n)。不保证按 key 大小排序。
+
+| 容器 | 存储内容 | 顺序 | 键能否重复 |
+|---|---|---|---|
+| unordered_set | 元素 | 无序 | 否 |
+| unordered_multiset | 元素 | 无序 | 是 |
+| unordered_map | Key-Value | 无序 | 否 |
+| unordered_multimap | Key-Value | 无序 | 是 |
+
+简化的链式哈希示意：设桶数量为5，桶号为 key % 5，则 2、7、17 均对应桶2，通过冲突处理区分三个元素。实际 STL 的哈希函数、桶数量及冲突处理结构以具体实现为准。
+
+### 68.5 map 与 unordered_map（面试重点）
+
+| 对比 | map | unordered_map |
+|---|---|---|
+| 典型底层结构 | 红黑树 | 哈希表 |
+| 查找 | O(log n) | 平均 O(1) |
+| 最坏查找 | O(log n) | O(n) |
+| Key 排序 | 有序 | 不保证顺序 |
+| 范围查找 | 支持有序范围查询 | 不适合按键大小范围查询 |
+| 常见场景 | 有序遍历、区间查询 | 快速键值查询 |
+
+### 68.6 嵌入式 Linux C++ 应用层中的选择
+
+| 场景 | 容器 |
+|---|---|
+| 保存连续采样数据 | vector |
+| 已知位置、频繁增删节点 | list |
+| 双端任务队列 | deque |
+| 历史操作或撤销 | stack |
+| 按到达顺序处理消息 | queue |
+| 按优先级处理任务 | priority_queue |
+| 按设备编号有序管理设备 | map |
+| 快速查询设备状态 | unordered_map |
+| 保存不重复设备编号 | set |
+
+这些是 C++ 应用层用法。Linux 内核驱动一般使用内核提供的链表、红黑树、哈希表、环形缓冲区等机制，而不使用 C++ STL。
+
+核心记忆：vector 动态数组，list 双向链表，deque 分段数组；stack/queue 默认 deque；priority_queue 默认 vector + 堆；map/set 系列通常为红黑树，unordered 系列为哈希表；multi 允许重复键，map 存储键值对，set 存储元素。
+
+---
+
+## 第69题：C++11有哪些新特性？
+
+对应 PDF 第69页，按照原文十项逐一整理。
+
+| 特性 | 主要作用 |
+|---|---|
+| 智能指针 | RAII 管理资源 |
+| 右值引用 | 移动语义、完美转发 |
+| Lambda | 匿名函数对象 |
+| nullptr | 专门的空指针字面量 |
+| auto | 类型推导 |
+| static_assert | 编译期断言 |
+| using | 类型别名、别名模板 |
+| 范围 for | 简化遍历 |
+| constexpr | 常量表达式求值 |
+| 并发编程 | 线程、同步、原子操作 |
+
+### 69.1 智能指针
+
+参见第47题智能指针及手写 SharedPtr。
+
+~~~cpp
+#include <memory>
+
+std::unique_ptr<int> p1(new int(10));
+std::shared_ptr<int> p2 = std::make_shared<int>(20);
+std::weak_ptr<int> p3 = p2;
+~~~
+
+unique_ptr 独占资源，shared_ptr 通过共享所有权管理资源生命周期，weak_ptr 不增加强引用计数，可用于打破循环所有权。std::make_unique 是 C++14 特性，不属于 C++11。
+
+### 69.2 右值引用
+
+~~~cpp
+#include <string>
+#include <utility>
+
+int a = 10;
+int &ref1 = a;
+int &&ref2 = 20;
+
+std::string s1 = "hello";
+std::string s2 = std::move(s1);
+~~~
+
+std::move 只进行值类别转换，不直接转移资源。具体的移动构造或移动赋值才负责资源转移。详见第70题。
+
+### 69.3 Lambda 表达式
+
+~~~cpp
+auto add = [](int a, int b)
+{
+    return a + b;
+};
+
+int x = 10;
+auto fun = [&x]()
+{
+    x = 100;
+};
+fun();
+~~~
+
+捕获列表 [] 不捕获外部局部变量；[=] 默认按值捕获所需的局部变量；[&] 默认按引用捕获；[x]、[&x] 分别指定按值、按引用；[this] 捕获 this 指针。此处 fun() 修改原来的 x，结果为100。详见第71题。
+
+### 69.4 nullptr
+
+NULL 常见定义为整数零形式的宏，容易在重载中造成歧义或选择不期望的版本。nullptr 的类型为 std::nullptr_t。
+
+~~~cpp
+#include <iostream>
+using namespace std;
+
+void fun(int x)
+{
+    cout << "整数版本" << endl;
+}
+
+void fun(int *p)
+{
+    cout << "指针版本" << endl;
+}
+
+int main()
+{
+    fun(0);       // 整数版本
+    fun(nullptr); // 指针版本
+}
+~~~
+
+### 69.5 auto
+
+~~~cpp
+auto a = 10;    // int
+auto b = 3.14;  // double
+auto c = 'A';   // char
+auto p = &a;    // int*
+
+int x = 10;
+auto v = x;    // int，副本
+auto &r = x;   // int&，引用
+~~~
+
+普通按值 auto 推导一般去除顶层 const 和引用属性。需要保留引用时使用 auto& 等形式。
+
+STL 迭代器常用 auto：
+
+~~~cpp
+// std::vector<int> v 已定义
+auto it = v.begin();
+// 代替 std::vector<int>::iterator it = v.begin();
+~~~
+
+### 69.6 static_assert
+
+~~~cpp
+static_assert(sizeof(int) == 4, "int must be 4 bytes");
+~~~
+
+用于编译期验证常量表达式条件，失败时编译报错。嵌入式开发中可用于检查类型、结构体大小等。注意结构体布局检查还涉及对齐、填充和字节序。
+
+static_assert 与运行期 assert 不同，assert 在条件失败时通常终止程序，但定义 NDEBUG 时可以被禁用。
+
+### 69.7 using 类型别名
+
+~~~cpp
+typedef unsigned int uint;
+using uint = unsigned int;
+~~~
+
+以上两行展示等价的别名写法。using 可以方便地定义别名模板：
+
+~~~cpp
+#include <vector>
+
+template<typename T>
+using Vec = std::vector<T>;
+
+Vec<int> v1;
+Vec<double> v2;
+~~~
+
+### 69.8 范围 for
+
+~~~cpp
+#include <vector>
+#include <iostream>
+using namespace std;
+
+vector<int> v = {10, 20, 30};
+
+for (auto x : v)
+    cout << x << endl;
+
+for (auto &x : v)
+    x += 10;
+
+for (const auto &x : v)
+    cout << x << endl;
+~~~
+
+对普通 vector<int>，auto x 复制元素，修改 x 不改变容器；auto& x 直接引用元素，修改后 v 为 {20, 30, 40}；const auto& x 可以避免复制并禁止通过该引用修改元素。某些代理引用容器（如 vector<bool>）的推导行为需要单独考虑。
+
+### 69.9 constexpr
+
+~~~cpp
+constexpr int square(int x)
+{
+    return x * x;
+}
+
+constexpr int result = square(5); // 编译期常量表达式，值为25
+~~~
+
+constexpr 函数也可以运行期求值，例如从 cin 读取 x 后执行 int result = square(x);。constexpr 允许在满足条件时进行常量表达式求值，不保证每次调用都发生在编译期。
+
+### 69.10 并发编程支持
+
+~~~cpp
+#include <iostream>
+#include <thread>
+using namespace std;
+
+void task()
+{
+    cout << "子线程运行" << endl;
+}
+
+int main()
+{
+    thread t(task);
+    t.join();
+    return 0;
+}
+~~~
+
+常见标准库并发设施：std::thread 管理线程，std::mutex 实现互斥，std::lock_guard 以 RAII 管理互斥锁，std::condition_variable 用于条件同步，std::atomic 提供原子操作。Linux 上使用 GCC 编译线程示例通常需要 -pthread。
+
+### 69.11 其他常见 C++11 特性（补充）
+
+override、final、= default、= delete、noexcept、enum class、列表初始化、类内成员初始化及 unordered_map 等无序关联容器。
+
+面向嵌入式 Linux C++ 应用层，优先掌握智能指针、移动语义及 thread/mutex/atomic，其次熟练使用 Lambda、auto、范围 for、nullptr、constexpr、using 和 override。以上是学习建议，不是 PDF 的原始排序。
+
+---
+
+## 第70题：C++左值引用和右值引用
+
+对应 PDF 第69—70页。C++11 引入右值引用以支持移动语义（Move Semantics）和完美转发（Perfect Forwarding），减少不必要的资源复制并保留传参的值类别。
+
+### 70.1 左值和右值
+
+~~~cpp
+int a = 10;
+int b = a + 20;
+~~~
+
+表达式 a、b 为左值，字面量 10、20 和 a + 20 为右值。
+
+左值通常表示具有身份的对象，可以取地址；右值通常是临时结果或表示资源可被移动的表达式。能否取地址和能否作为赋值左操作数只是初学时的辅助判断，不是严格的值类别定义。const int a = 10; 中表达式 a 仍为左值，但不能赋值。
+
+现代 C++ 中右值包含 prvalue 和 xvalue；并非所有函数返回表达式或字面量都是右值，例如返回左值引用的函数调用为左值。
+
+### 70.2 左值引用和右值引用
+
+~~~cpp
+int a = 10;
+int &b = a;
+b = 20; // a 变为20
+
+int &&r = 10;
+r = 20; // 修改引用所绑定的临时 int 对象
+~~~
+
+左值引用 & 可以作为已有对象的别名；右值引用 && 可以绑定右值。两种引用都是引用而不是复制对象的操作。
+
+### 70.3 PDF 绑定规则示例
+
+~~~cpp
+int getInt()
+{
+    return 5;
+}
+
+int main()
+{
+    int a = 10;
+    int &b = a;
+    // int &c = 10;        // 错误
+    int &&d = 10;
+    // int &&e = a;        // 错误
+    const int &f = a;
+    const int &g = 10;
+    const int &&h = 10;
+    const int &aa = h;
+    // int &i = getInt();  // 错误
+    int &&j = getInt();
+    return 0;
+}
+~~~
+
+以下表格针对同类型 int 对象的直接绑定：
+
+| 引用类型 | 非 const 左值 | 非 const 右值 | const 左值 |
+|---|---|---|---|
+| int& | 可以 | 不可以 | 不可以 |
+| const int& | 可以 | 可以 | 可以 |
+| int&& | 不可以 | 可以 | 不可以 |
+| const int&& | 不可以 | 可以 | 不可以 |
+
+const 左值引用可绑定左值及右值，因此常用于传入对象且不复制、不修改：
+
+~~~cpp
+void show(const std::string &str)
+{
+    std::cout << str << std::endl;
+}
+~~~
+
+### 70.4 右值引用的特点
+
+1. 局部右值引用直接绑定某些临时对象时，可将该对象的生命周期延长到引用的生命周期结束。const 左值引用直接绑定也可以延长。不是所有引用传递都会继续延长生命周期，例如绑定到函数引用参数的临时对象通常在包含该调用的完整表达式结束时销毁。
+2. 具名右值引用变量在普通表达式使用时是左值。这是声明类型与表达式值类别的区别。
+3. T&& 在 T 由函数实参进行相应推导且满足转发引用条件时，可以绑定左值或右值。
+
+~~~cpp
+#include <utility>
+
+int &&a = 10;
+int &b = a;                // 合法，表达式 a 是左值
+// int &&c = a;            // 错误
+int &&c = std::move(a);    // 合法，将 a 转换为 xvalue
+~~~
+
+std::move(a) 在这里不会创建一个新的 int，也不会改变其值。a、b、c 引用的是同一个对象。
+
+### 70.5 转发引用和引用折叠（补充）
+
+~~~cpp
+#include <iostream>
+using namespace std;
+
+template<typename T>
+void fun(T &&t)
+{
+    cout << t << endl;
+}
+
+int main()
+{
+    int a = 10;
+    fun(a);
+    fun(20);
+    return 0;
+}
+~~~
+
+| 调用 | T 的推导结果 | 最终形参类型 |
+|---|---|---|
+| fun(a) | int& | int& |
+| fun(20) | int | int&& |
+
+引用折叠规则（类型组合示意，不是可直接书写的声明）：
+
+| 组合 | 结果 |
+|---|---|
+| T& & | T& |
+| T& && | T& |
+| T&& & | T& |
+| T&& && | T&& |
+
+记忆：只要组合中有左值引用，就折叠成左值引用；只有两个右值引用才折叠为右值引用。
+
+PDF 中对 fun(20) 的 t 为右值、fun(a) 的 t 为左值的描述需区分形参类型和表达式。两次调用内部的具名参数表达式 t 都是左值，但形参的声明类型分别为 int&&、int&。
+
+### 70.6 移动语义
+
+~~~cpp
+#include <vector>
+#include <utility>
+
+std::vector<int> v1(1000000, 10);
+std::vector<int> v2 = v1;            // 拷贝构造
+// 对另一独立示例：
+// std::vector<int> v2 = std::move(v1); // 移动构造
+~~~
+
+普通 vector 拷贝构造需要复制元素到独立缓冲区；普通移动构造可以接管原有缓冲区，避免逐个复制元素。移动后的 v1 保持有效，其状态除标准或类型另有保证外不应作不必要的假设。
+
+std::move 只是转换值类别，使移动构造、移动赋值等有机会被选择，不保证发生资源转移。
+
+### 70.7 完美转发
+
+~~~cpp
+#include <iostream>
+#include <utility>
+using namespace std;
+
+void show(int &x)
+{
+    cout << "左值版本" << endl;
+}
+
+void show(int &&x)
+{
+    cout << "右值版本" << endl;
+}
+
+template<typename T>
+void fun(T &&t)
+{
+    show(std::forward<T>(t));
+}
+
+int main()
+{
+    int a = 10;
+    fun(a);
+    fun(20);
+    return 0;
+}
+~~~
+
+预期输出：
+
+~~~text
+左值版本
+右值版本
+~~~
+
+若改为 show(t);，两次都调用左值重载，因为具名参数表达式 t 为左值。std::forward<T>(t) 配合 T 的推导结果和引用折叠保留原实参的左值或右值属性。
+
+| 对比 | std::move | std::forward |
+|---|---|---|
+| 作用 | 转换为相应的右值类别 | 按推导类型转发值类别 |
+| 是否保留左值属性 | 不保留 | 可保留 |
+| 主要用途 | 移动语义 | 完美转发 |
+
+### 70.8 面试标准回答
+
+左值引用使用 &，通常绑定左值；右值引用使用 &&，可以绑定右值。C++11 通过右值引用支持移动语义和完美转发，减少不必要的资源复制。具名右值引用变量本身作为表达式使用时是左值，std::move 进行值类别转换，std::forward 配合转发引用与引用折叠保留传参的值类别。
+
+本节修正了 PDF 对右值、临时对象生命周期及模板形参值类别的过度概括，并补充了引用折叠和完美转发示例。
+
+---
+
+## 第71题：C++中的Lambda表达式？
+
+对应 PDF 第70—71页。Lambda 表达式是 C++11 引入的匿名函数对象表达式，可在使用位置构造闭包对象，适用于 STL 算法、回调函数、多线程、Qt 信号与槽等。
+
+### 71.1 基本语法
+
+~~~cpp
+auto add = [](int a, int b)
+{
+    return a + b;
+};
+
+// add(10, 20) 的结果为30
+~~~
+
+完整结构示意：
+
+~~~text
+[capture list](parameter list) -> return type { 函数体 }
+~~~
+
+| 部分 | 作用 |
+|---|---|
+| 捕获列表 [] | 捕获外部局部变量 |
+| 参数列表 () | 接收调用时的参数 |
+| -> 返回类型 | 指定返回类型，满足推导条件时可省略 |
+| 函数体 | 实现调用行为 |
+
+### 71.2 捕获方式
+
+| 写法 | 含义 |
+|---|---|
+| [] | 不捕获外部局部变量 |
+| [x] | 按值捕获 x |
+| [&x] | 按引用捕获 x |
+| [=] | 默认按值捕获所需的局部变量 |
+| [&] | 默认按引用捕获所需的局部变量 |
+| [x, &y] | x 按值、y 按引用 |
+| [this] | 捕获当前对象的 this 指针 |
+
+~~~cpp
+#include <iostream>
+using namespace std;
+
+int main()
+{
+    int x = 10;
+
+    auto byValue = [x]()
+    {
+        cout << x << endl;
+    };
+
+    auto byRef = [&x]()
+    {
+        cout << x << endl;
+    };
+
+    x = 20;
+    byValue();
+    byRef();
+    return 0;
+}
+~~~
+
+预期输出：
+
+~~~text
+10
+20
+~~~
+
+按值捕获在闭包创建时保存相应副本，按引用捕获访问仍然存活的原变量。
+
+### 71.3 PDF 示例
+
+~~~cpp
+#include <iostream>
+using namespace std;
+
+int main()
+{
+    int x = 5;
+    int y = 10;
+
+    auto sum = [x, &y]() -> int
+    {
+        return x + y;
+    };
+
+    cout << "Sum: " << sum() << endl; // Sum: 15
+
+    x = 100;
+    y = 200;
+
+    cout << sum() << endl;            // 205
+    return 0;
+}
+~~~
+
+x 在创建闭包时保存了值5，y 则按引用捕获，第二次调用读取当前的200。
+
+### 71.4 mutable
+
+默认情况下，普通 Lambda 的调用运算符为 const，不能直接修改按值捕获的普通数据副本。mutable 允许修改自己的捕获副本，并不直接改变原始变量。
+
+~~~cpp
+int x = 10;
+
+auto fun = [x]() mutable
+{
+    x = 20;
+    std::cout << x << std::endl;
+};
+
+fun();
+std::cout << x << std::endl;
+~~~
+
+预期输出 20 和 10（各占一行）。
+
+如果需要修改原来的 x，可以通过 [&x] 捕获，并保证对象生命周期有效。
+
+### 71.5 闭包对象与 operator()（补充）
+
+~~~cpp
+int x = 10;
+auto fun = [x](int y)
+{
+    return x + y;
+};
+
+// fun(20) 的结果为30
+~~~
+
+概念上类似以下函数对象：
+
+~~~cpp
+class Lambda
+{
+private:
+    int x;
+
+public:
+    Lambda(int value) : x(value) {}
+
+    int operator()(int y) const
+    {
+        return x + y;
+    }
+};
+
+// 使用方式：
+// Lambda fun(10);
+// fun(20); // 30
+~~~
+
+Lambda 表达式生成闭包对象，其类型由编译器确定。闭包类型通过函数调用运算符 operator() 支持类似函数的调用，按值捕获的数据作为闭包状态保存。这是行为模型，并非保证编译器生成上述源码或完全相同的布局。
+
+### 71.6 实际应用
+
+STL 自定义排序：
+
+~~~cpp
+#include <algorithm>
+#include <vector>
+
+std::vector<int> v = {30, 10, 50, 20};
+std::sort(v.begin(), v.end(),
+          [](int a, int b)
+          {
+              return a > b;
+          });
+// 结果：50 30 20 10
+~~~
+
+多线程执行函数：
+
+~~~cpp
+#include <thread>
+#include <iostream>
+
+int x = 10;
+std::thread t([x]()
+{
+    std::cout << "子线程：" << x << std::endl;
+});
+t.join();
+~~~
+
+Qt 信号与槽（假设 button、label 已正确创建，并在相应对象的成员函数中连接）：
+
+~~~cpp
+connect(button, &QPushButton::clicked,
+        this, [this]()
+{
+    label->setText("开始采集数据");
+});
+~~~
+
+异步回调和多线程场景应注意引用捕获及 this 指针的生命周期，避免访问已经销毁的对象；线程间共享数据还需适当同步。
+
+### 71.7 C++版本说明及面试标准回答
+
+PDF 中提及的初始化捕获 [x = 42] 与使用 auto 作为 Lambda 参数类型的泛型 Lambda 属于 C++14，不属于 C++11。C++11 已支持常规值捕获、引用捕获、显式参数类型及满足 C++11 推导条件的返回类型省略。
+
+Lambda 表达式是一种匿名函数对象表达式，由捕获列表、参数列表、返回类型与函数体组成。它可按值或引用捕获外部局部变量，生成闭包对象并通过 operator() 支持调用，常用于 STL、回调、多线程等。mutable 可允许修改按值捕获的副本。
+
+---
+
+> 学习进度：第51—71题（C++ 篇）全部完成，语言篇第01—71题全部学习并整理完成。下一题为第72题：ARM 有多少个寄存器？进入硬件相关篇，尚未学习。
